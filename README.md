@@ -31,10 +31,10 @@ for the Rust algorithms, and no fallback when Wasm is unavailable.
 ## Install
 
 ```sh
-npm install @frankfmy/viewbraid@0.2.0
+npm install https://github.com/FrankFMY/viewbraid/releases/download/v0.2.0/frankfmy-viewbraid-0.2.0.tgz
 ```
 
-[Package](https://www.npmjs.com/package/@frankfmy/viewbraid) · [GitHub releases](https://github.com/FrankFMY/viewbraid/releases)
+This installs `@frankfmy/viewbraid` from the [GitHub release](https://github.com/FrankFMY/viewbraid/releases/tag/v0.2.0). The pinned archive is ready to use; there is no build step in your application. To verify the download separately, compare its SHA-256 with `SHA256SUMS` on the release page.
 
 You can also [build from source](#build-and-verify-from-a-clone). For a local install,
 run `bun run pack` at the repository root after building, then install the generated
