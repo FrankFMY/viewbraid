@@ -51,8 +51,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "realine-core"
-version = "0.1.1"
+name = "viewbraid"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",

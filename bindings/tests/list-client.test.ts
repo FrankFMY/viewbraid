@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url } from "../src/index.js";
+import { init_viewbraid, wasm_url } from "../src/index.js";
 import { ListClient } from "../src/list-client.js";
 import type { JsonValue } from "../src/protocol.js";
 import { intent, list_config, SqlListFixture } from "./list-fixture.js";
 
 test("client preserves invalid unsent buffers and stable interaction while remote values change", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const { request } = await hub.authorize("a-0", intent());

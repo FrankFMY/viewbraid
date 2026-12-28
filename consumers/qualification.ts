@@ -1,7 +1,7 @@
-import type { Grant, JsonValue, ListCustody, ListRow, Snapshot, StreamListener, SyncRequest } from "@frankfmy/realine-core";
-import { PresenceCore, PresenceHost, RealineError, Subscription } from "@frankfmy/realine-core";
-import { ListClient, ListHub } from "@frankfmy/realine-core/lists";
-import { RevisionedWindow } from "@frankfmy/realine-core/window";
+import type { Grant, JsonValue, ListCustody, ListRow, Snapshot, StreamListener, SyncRequest } from "@frankfmy/viewbraid";
+import { PresenceCore, PresenceHost, ViewbraidError, Subscription } from "@frankfmy/viewbraid";
+import { ListClient, ListHub } from "@frankfmy/viewbraid/lists";
+import { RevisionedWindow } from "@frankfmy/viewbraid/window";
 
 let assertions = 0;
 function check(value: unknown, message: string): asserts value {
@@ -18,7 +18,7 @@ const rejects = async (action: () => unknown, code: string): Promise<void> => {
 	try {
 		await action();
 	} catch (error) {
-		check(error instanceof RealineError && error.code === code, `expected ${code}, got ${String(error)}`);
+		check(error instanceof ViewbraidError && error.code === code, `expected ${code}, got ${String(error)}`);
 		return;
 	}
 	throw new Error(`missing rejection: ${code}`);
@@ -27,7 +27,7 @@ const denied = (action: () => unknown, code: string): void => {
 	try {
 		action();
 	} catch (error) {
-		check(error instanceof RealineError && error.code === code, `expected ${code}, got ${String(error)}`);
+		check(error instanceof ViewbraidError && error.code === code, `expected ${code}, got ${String(error)}`);
 		return;
 	}
 	throw new Error(`missing rejection: ${code}`);

@@ -1,4 +1,4 @@
-import { WasmPresence } from "../generated/wasm/realine_core.js";
+import { WasmPresence } from "../generated/wasm/viewbraid.js";
 import type {
 	Grant,
 	PreparedPresence,
@@ -10,7 +10,7 @@ import type {
 	PresenceView,
 	Scope,
 } from "./protocol.js";
-import { construct, RealineError, to_json, unpack } from "./wire.js";
+import { construct, ViewbraidError, to_json, unpack } from "./wire.js";
 
 export class PresenceCore {
 	private core: WasmPresence | null;
@@ -19,7 +19,7 @@ export class PresenceCore {
 		this.core = construct((): WasmPresence => new WasmPresence(to_json(scope), to_json(key), to_json(config)));
 	}
 	dispatch(action: PresenceAction, now_ms: number): PresenceOutput {
-		if (!this.core) throw new RealineError("disposed");
+		if (!this.core) throw new ViewbraidError("disposed");
 		return unpack<PresenceOutput>(this.core.call(to_json({ action, now_ms })));
 	}
 	view(): PresenceView {
@@ -65,22 +65,22 @@ export class PresenceHost {
 	}
 
 	private async run(signal: PresenceSignal | null): Promise<PresenceView> {
-		if (this.core.view().lifecycle === "disposed") throw new RealineError("disposed");
-		if (this.controller) throw new RealineError("busy");
+		if (this.core.view().lifecycle === "disposed") throw new ViewbraidError("disposed");
+		if (this.controller) throw new ViewbraidError("busy");
 		const controller = new AbortController();
 		this.controller = controller;
 		try {
 			const grant = await this.authorize(controller.signal);
 			const { pending } = this.core.dispatch(signal === null ? { kind: "pending", grant } : { kind: "prepare", grant, signal }, this.now());
-			if (!pending) throw new RealineError("not_ready");
+			if (!pending) throw new ViewbraidError("not_ready");
 			try {
 				await this.provider.store(grant, pending, controller.signal);
 			} catch (error) {
-				if (error instanceof RealineError && ["denied", "expired", "invalid_grant", "invalid_scope"].includes(error.code)) {
+				if (error instanceof ViewbraidError && ["denied", "expired", "invalid_grant", "invalid_scope"].includes(error.code)) {
 					this.revoke();
 					throw error;
 				}
-				throw new RealineError("storage");
+				throw new ViewbraidError("storage");
 			}
 			const current = await this.authorize(controller.signal);
 			return this.core.dispatch({ kind: "commit", ticket: pending.ticket, grant: current }, this.now()).view;
@@ -90,16 +90,16 @@ export class PresenceHost {
 	}
 
 	private async authorize(signal: AbortSignal): Promise<Grant> {
-		if (signal.aborted) throw new RealineError("denied");
+		if (signal.aborted) throw new ViewbraidError("denied");
 		const view = this.core.view();
 		let grant: Grant;
 		try {
 			grant = await this.provider.current(view.scope, view.key, signal);
 		} catch (error) {
 			this.revoke();
-			throw error instanceof RealineError ? error : new RealineError("denied");
+			throw error instanceof ViewbraidError ? error : new ViewbraidError("denied");
 		}
-		if (signal.aborted) throw new RealineError("denied");
+		if (signal.aborted) throw new ViewbraidError("denied");
 		return grant;
 	}
 }

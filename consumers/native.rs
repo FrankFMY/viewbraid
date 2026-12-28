@@ -1,4 +1,4 @@
-use realine_core::*;
+use viewbraid::*;
 use serde_json::{Value, json};
 use std::{cell::Cell, fs, path::PathBuf, rc::Rc, time::Instant};
 mod lists;
@@ -70,7 +70,7 @@ fn main() {
     assert_eq!(args.len(), 3, "scenario path and owned directory required");
     let owned = PathBuf::from(&args[2]);
     assert!(
-        owned.join(".realine-owned").is_file(),
+        owned.join(".viewbraid-owned").is_file(),
         "owned fixture marker required"
     );
     let fixture: Value = serde_json::from_slice(&fs::read(&args[1]).unwrap()).unwrap();

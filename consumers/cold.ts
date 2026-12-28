@@ -1,7 +1,7 @@
-import { init_realine, PresenceCore, PresenceHost, RealineError, StreamCore, Subscription } from "@frankfmy/realine-core";
-import { ListClient, ListCore, ListHub, ListPlan } from "@frankfmy/realine-core/lists";
-import * as protocol from "@frankfmy/realine-core/protocol";
-import { RevisionedWindow } from "@frankfmy/realine-core/window";
+import { init_viewbraid, PresenceCore, PresenceHost, ViewbraidError, StreamCore, Subscription } from "@frankfmy/viewbraid";
+import { ListClient, ListCore, ListHub, ListPlan } from "@frankfmy/viewbraid/lists";
+import * as protocol from "@frankfmy/viewbraid/protocol";
+import { RevisionedWindow } from "@frankfmy/viewbraid/window";
 
 const scope = { product: "catalog", tenant: "sample", resource: "items", channel: "changes" };
 const config = { max_events: 4, max_buffer_bytes: 4096, max_payload_bytes: 1024 };
@@ -59,12 +59,12 @@ export const run_cold = async (kind: string, load: () => Promise<BufferSource>):
 			create();
 			throw new Error(`cold ${kind} unexpectedly constructed`);
 		} catch (error) {
-			if (!(error instanceof RealineError) || error.code !== "not_ready") throw error;
+			if (!(error instanceof ViewbraidError) || error.code !== "not_ready") throw error;
 		}
 	}
 	const bytes = await load();
 	if (!WebAssembly.validate(bytes)) throw new Error("not a real Wasm module");
-	init_realine(bytes);
+	init_viewbraid(bytes);
 	const owner = create();
 	if (owner instanceof ListHub) await owner.authorize("reader", request.query);
 	if (owner instanceof RevisionedWindow) {

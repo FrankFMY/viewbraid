@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url } from "../src/index.js";
+import { init_viewbraid, wasm_url } from "../src/index.js";
 import { RevisionedWindow } from "../src/window.js";
 
-init_realine(await readFile(wasm_url));
+init_viewbraid(await readFile(wasm_url));
 const scope = { product: "catalog", tenant: "one", resource: "records", channel: "list" };
 const row = (id: string, revision: string, name: string) => ({ id, revision, value: { name } });
 
@@ -62,7 +62,7 @@ test("a long loaded register uses bounded native windows without truncating reco
 	}
 });
 
-test("admitted domain values larger than a realine payload remain intact without entering the ordering engine", () => {
+test("admitted domain values larger than a viewbraid payload remain intact without entering the ordering engine", () => {
 	const window = new RevisionedWindow(scope, "public");
 	const text = "large-value".repeat(40_000);
 	try {

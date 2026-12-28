@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url } from "../src/index.js";
+import { init_viewbraid, wasm_url } from "../src/index.js";
 import { ListClient } from "../src/list-client.js";
 import { ListCore } from "../src/list-core.js";
 import type { JsonValue, PageCursor } from "../src/protocol.js";
 import { intent, list_config, SqlListFixture } from "./list-fixture.js";
 
 test("real SQL filters before paging, continues by checked record anchors and keeps distinct scoped sort windows", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const clients: ListClient<JsonValue>[] = [];
@@ -59,7 +59,7 @@ test("real SQL filters before paging, continues by checked record anchors and ke
 });
 
 test("client draft bytes are UTF-8 bounded and explicit release clears conflicts without issuing commands", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const { request } = await hub.authorize("a-0", intent());
@@ -100,7 +100,7 @@ test("client draft bytes are UTF-8 bounded and explicit release clears conflicts
 });
 
 test("equal scope objects do not need a caller-imposed JSON property order", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const query = intent();

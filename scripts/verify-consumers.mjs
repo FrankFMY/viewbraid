@@ -55,26 +55,26 @@ try {
 	);
 	assert(existsSync(tgz));
 	// Regenerate this owned output from an empty file, including when a file list shrinks.
-	rmSync(join(root, "target/package/realine-core-0.1.1.crate"), { force: true });
+	rmSync(join(root, `target/package/viewbraid-${original.version}.crate`), { force: true });
 	run("crate", "node", ["scripts/cargo.mjs", "package", "--locked", "--allow-dirty"]);
-	const crate = join(root, "target/package/realine-core-0.1.1.crate");
+	const crate = join(root, `target/package/viewbraid-${original.version}.crate`);
 	assert(existsSync(crate));
-	cpSync(crate, join(work, "realine-core-0.1.1.crate"));
+	cpSync(crate, join(work, `viewbraid-${original.version}.crate`));
 	receipt.artifacts = { tarball: { path: tgz, sha256: sha(tgz) }, crate: { path: crate, sha256: sha(crate) } };
 	save();
 	const project = join(work, "project");
 	mkdirSync(project);
-	writeFileSync(join(project, ".realine-owned"), "owned synthetic consumer\n");
+	writeFileSync(join(project, ".viewbraid-owned"), "owned synthetic consumer\n");
 	mkdirSync(join(project, "patches"));
 	cpSync(join(root, "patches/bun-types@1.4.2.patch"), join(project, "patches/bun-types@1.4.2.patch"));
 	writeFileSync(
 		join(project, "package.json"),
 		JSON.stringify(
 			{
-				name: "realine-external-consumer",
+				name: "viewbraid-external-consumer",
 				private: true,
 				type: "module",
-				dependencies: { "@frankfmy/realine-core": `file:../${tgz.split("/").at(-1)}` },
+				dependencies: { "@frankfmy/viewbraid": `file:../${tgz.split("/").at(-1)}` },
 				devDependencies: {
 					typescript: original.devDependencies.typescript,
 					"@types/node": original.devDependencies["@types/node"],
@@ -87,9 +87,11 @@ try {
 		),
 	);
 	run("consumer-install", "bun", ["--no-env-file", "install", "--ignore-scripts"], project);
-	const installed = join(project, "node_modules/@frankfmy/realine-core");
+	const installed = join(project, "node_modules/@frankfmy/viewbraid");
 	assert(realpathSync(installed).startsWith(realpathSync(project) + "/"), "consumer resolved back to workspace source");
 	const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));
+	assert.equal(manifest.name, "@frankfmy/viewbraid");
+	assert.equal(manifest.version, original.version);
 	assert.equal(manifest.private, false);
 	assert.equal(manifest.sideEffects, false);
 	assert.equal(manifest.license, "MIT OR Apache-2.0");
@@ -158,11 +160,11 @@ try {
 	writeFileSync(
 		join(project, "entry.mjs"),
 		`import {readFile} from 'node:fs/promises';
-import {wasm_url} from '@frankfmy/realine-core';
+import {wasm_url} from '@frankfmy/viewbraid';
 import {run_consumer} from './out/consumer.js';
 import {run_qualification} from './out/qualification.js';
 import {run_cold} from './out/cold.js';
-const asset=import.meta.resolve('@frankfmy/realine-core/wasm');
+const asset=import.meta.resolve('@frankfmy/viewbraid/wasm');
 if(asset!==wasm_url.href)throw new Error('wasm export mismatch');
 if(process.argv[2])console.log(JSON.stringify(await run_cold(process.argv[2],()=>readFile(wasm_url))));
 else{
@@ -197,13 +199,13 @@ else{
 	cpSync(join(root, "consumers/lists.rs"), join(native, "src/lists.rs"));
 	writeFileSync(
 		join(native, "Cargo.toml"),
-		'[package]\nname="realine-independent-consumer"\nversion="0.0.0"\nedition="2024"\npublish=false\n[dependencies]\nrealine-core={path="../crate/realine-core-0.1.1"}\nserde_json="=1.0.154"\n[profile.dev]\ndebug=0\nincremental=false\n',
+		`[package]\nname="viewbraid-independent-consumer"\nversion="0.0.0"\nedition="2024"\npublish=false\n[dependencies]\nviewbraid={path="../crate/viewbraid-${original.version}"}\nserde_json="=1.0.154"\n[profile.dev]\ndebug=0\nincremental=false\n`,
 	);
 	cpSync(join(root, "Cargo.lock"), join(native, "Cargo.lock"));
 	run("consumer-native-lock", "node", [join(root, "scripts/cargo.mjs"), "generate-lockfile", "--offline"], native);
 	const storage = join(native, "storage");
 	mkdirSync(storage);
-	writeFileSync(join(storage, ".realine-owned"), "owned\n");
+	writeFileSync(join(storage, ".viewbraid-owned"), "owned\n");
 	receipt.consumers.native = parse(
 		run(
 			"consumer-native",
@@ -215,27 +217,26 @@ else{
 	save();
 	const maps = Object.fromEntries(
 		Object.entries(manifest.exports).map(([name, value]) => [
-			"@frankfmy/realine-core" + (name === "." ? "" : name.slice(1)),
-			"/node_modules/@frankfmy/realine-core/" + (typeof value === "string" ? value : value.import).slice(2),
+			"@frankfmy/viewbraid" + (name === "." ? "" : name.slice(1)),
+			"/node_modules/@frankfmy/viewbraid/" + (typeof value === "string" ? value : value.import).slice(2),
 		]),
 	);
 	writeFileSync(
 		join(project, "index.html"),
-		`<!doctype html><meta charset="utf-8"><title>Realine external consumer</title><script type="importmap">${JSON.stringify({ imports: maps })}</script><script type="module" src="/browser.mjs"></script>`,
+		`<!doctype html><meta charset="utf-8"><title>Viewbraid external consumer</title><script type="importmap">${JSON.stringify({ imports: maps })}</script><script type="module" src="/browser.mjs"></script>`,
 	);
 	writeFileSync(
 		join(project, "browser.mjs"),
-		`import {init_realine,wasm_url} from '@frankfmy/realine-core';
+		`import {wasm_url} from '@frankfmy/viewbraid';
 import {run_consumer} from './out/consumer.js';
 import {run_qualification} from './out/qualification.js';
 import {run_cold} from './out/cold.js';
 const bytes=async()=>{const r=await fetch(wasm_url);if(!r.ok)throw new Error('Wasm HTTP '+r.status);return r.arrayBuffer();};
 try{
- if(import.meta.resolve('@frankfmy/realine-core/wasm')!==wasm_url.href)throw new Error('wasm export mismatch');
+ if(import.meta.resolve('@frankfmy/viewbraid/wasm')!==wasm_url.href)throw new Error('wasm export mismatch');
  const kind=new URL(location.href).searchParams.get('cold');
  if(kind)window.result=await run_cold(kind,bytes);
  else{
-  init_realine(await bytes());
   const s=await(await fetch('/scenarios.json')).json(), l=await(await fetch('/list-scenarios.json')).json();
   window.result={...await run_consumer(await bytes(),s,l),qualification:await run_qualification()};
  }

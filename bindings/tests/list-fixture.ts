@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import type { ListIntent, ListProvider, ListRead } from "../src/list-hub.js";
 import { ListHub } from "../src/list-hub.js";
 import type { Grant, JsonValue, ListConfig, ListRow } from "../src/protocol.js";
-import { RealineError } from "../src/wire.js";
+import { ViewbraidError } from "../src/wire.js";
 
 export const list_config: ListConfig = {
 	stream: { max_events: 4, max_buffer_bytes: 131072, max_payload_bytes: 65536 },
@@ -49,11 +49,11 @@ export class SqlListFixture {
 		})();
 		this.provider = {
 			authorize: async (actor, query, signal): Promise<{ grant: Grant; access: string }> => {
-				if (signal.aborted) throw new RealineError("not_ready");
+				if (signal.aborted) throw new ViewbraidError("not_ready");
 				const access = this.db
 					.prepare<{ tenant: string; equivalence: string; permission: string; allowed: number }, [string]>("SELECT * FROM access WHERE actor=?")
 					.get(actor);
-				if (!access?.allowed || access.tenant !== query.scope.tenant) throw new RealineError("denied");
+				if (!access?.allowed || access.tenant !== query.scope.tenant) throw new ViewbraidError("denied");
 				return {
 					grant: { scope: query.scope, actor_id: actor, session_id: `session-${actor}`, permission_version: access.permission, expires_at_ms: 10000 },
 					access: `${access.equivalence}:${access.permission}`,
@@ -62,10 +62,10 @@ export class SqlListFixture {
 			read: async (actor, { grant, request, previous }, signal): Promise<ListRead> => {
 				const current = await this.provider.authorize(actor, request.query, signal);
 				if (current.grant.permission_version !== grant.permission_version || current.access !== request.query.access)
-					throw new RealineError("denied");
+					throw new ViewbraidError("denied");
 				this.reads++;
 				const query = request.query;
-				if (query.projection !== "public-v1" || query.sort.length !== 1 || query.sort[0]?.field !== "name") throw new RealineError("invalid_frame");
+				if (query.projection !== "public-v1" || query.sort.length !== 1 || query.sort[0]?.field !== "name") throw new ViewbraidError("invalid_frame");
 				const filter = query.filter as { active?: boolean };
 				let anchor = "";
 				let anchor_id = "";
@@ -73,7 +73,7 @@ export class SqlListFixture {
 					const found = this.db
 						.prepare<{ revision: number; name: string }, [string, string]>("SELECT revision,name FROM assets WHERE tenant=? AND id=?")
 						.get(query.scope.tenant, request.after.anchor_id);
-					if (!found || String(found.revision) !== request.after.anchor_revision) throw new RealineError("stale");
+					if (!found || String(found.revision) !== request.after.anchor_revision) throw new ViewbraidError("stale");
 					anchor = found.name;
 					anchor_id = request.after.anchor_id;
 				}

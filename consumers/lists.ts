@@ -1,7 +1,7 @@
-import type { Grant, JsonValue, StreamListener, SyncRequest } from "@frankfmy/realine-core";
-import { RealineError } from "@frankfmy/realine-core";
-import type { ListConfig, ListInput, ListRequest, ListView } from "@frankfmy/realine-core/lists";
-import { ListClient, ListCore, ListPlan } from "@frankfmy/realine-core/lists";
+import type { Grant, JsonValue, StreamListener, SyncRequest } from "@frankfmy/viewbraid";
+import { ViewbraidError } from "@frankfmy/viewbraid";
+import type { ListConfig, ListInput, ListRequest, ListView } from "@frankfmy/viewbraid/lists";
+import { ListClient, ListCore, ListPlan } from "@frankfmy/viewbraid/lists";
 
 export interface ListScenarios {
 	request: ListRequest;
@@ -27,7 +27,7 @@ export const run_list_consumer = (scenario: ListScenarios): unknown[] => {
 			try {
 				return { status: "ok", value: core.action(step.action, step.now_ms) };
 			} catch (error) {
-				if (!(error instanceof RealineError)) throw error;
+				if (!(error instanceof ViewbraidError)) throw error;
 				return { status: "error", code: error.code };
 			}
 		});

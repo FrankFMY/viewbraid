@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url } from "../src/index.js";
+import { init_viewbraid, wasm_url } from "../src/index.js";
 import { ListClient } from "../src/list-client.js";
 import { ListHub } from "../src/list-hub.js";
 import type { ListIntent, ListRead } from "../src/list-hub.js";
@@ -19,7 +19,7 @@ const connect = async (hub: ListHub<string>, clients: ListClient<JsonValue>[]): 
 };
 
 test("ListHub cached baseline owns a reused provider cursor", async () => {
-  init_realine(await readFile(wasm_url));
+  init_viewbraid(await readFile(wasm_url));
   const cursor: Cursor = { epoch: "db", revision: "1" };
   let revision = 1;
   let reads = 0;
@@ -58,7 +58,7 @@ test("ListHub cached baseline owns a reused provider cursor", async () => {
 });
 
 test("ListHub snapshots read identity and row payloads before reauthorization callbacks", async () => {
-  init_realine(await readFile(wasm_url));
+  init_viewbraid(await readFile(wasm_url));
   const value = { version: 1 };
   const result: ListRead = { cursor: { epoch: "db", revision: "1" }, rows: [{ id: "a", revision: "1", value }], has_more: false };
   let returned = false;

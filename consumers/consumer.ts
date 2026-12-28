@@ -10,8 +10,8 @@ import type {
 	StreamInput,
 	StreamListener,
 	SyncRequest,
-} from "@frankfmy/realine-core";
-import { init_realine, PresenceCore, RealineError, StreamCore, Subscription } from "@frankfmy/realine-core";
+} from "@frankfmy/viewbraid";
+import { init_viewbraid, load_viewbraid, PresenceCore, ViewbraidError, StreamCore, Subscription } from "@frankfmy/viewbraid";
 import type { ListScenarios } from "./lists.js";
 import { run_list_client, run_list_consumer } from "./lists.js";
 
@@ -33,13 +33,34 @@ const trace = <I, O>(inputs: I[], apply: (input: I) => O): unknown[] =>
 		try {
 			return { status: "ok", value: apply(input) };
 		} catch (error) {
-			if (!(error instanceof RealineError)) throw error;
+			if (!(error instanceof ViewbraidError)) throw error;
 			return { status: "error", code: error.code };
 		}
 	});
 
 export const run_consumer = async (bytes: BufferSource, scenarios: Scenarios, lists: ListScenarios): Promise<unknown> => {
-	init_realine(bytes);
+	let loads = 0;
+	const load = async (): Promise<BufferSource> => {
+		loads++;
+		return await Promise.resolve(bytes);
+	};
+	const attempt = load_viewbraid(async () => { throw new Error("offline"); });
+	await attempt.then(
+		() => { throw new Error("failed load resolved"); },
+		(error: unknown) => assert(error instanceof Error && error.message === "offline", "wrong load error"),
+	);
+	await Promise.all([load_viewbraid(load), load_viewbraid(load)]);
+	await load_viewbraid(load);
+	assert(loads === 1, "Wasm loader must be shared, idempotent and retryable");
+	init_viewbraid(bytes);
+	const drain = new StreamCore(scenarios.scope, scenarios.config);
+	try {
+		const request = drain.open(scenarios.grant, 0);
+		drain.dispatch({ kind: "snapshot", snapshot: { scope: scenarios.scope, generation: request.generation, epoch: "one", revision: "0", data: [] } }, 0);
+		assert(drain.take(1, 0)[0]?.kind === "snapshot" && drain.take(1, 0).length === 0, "snapshot was not drained once");
+	} finally {
+		drain.dispose();
+	}
 	const list_trace = run_list_consumer(lists);
 	const list_client = await run_list_client(lists, scenarios.grant);
 	const stream = new StreamCore(scenarios.scope, scenarios.config);

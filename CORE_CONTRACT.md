@@ -1,6 +1,6 @@
-# Realine core contract
+# Viewbraid core contract
 
-Maintainer/developer contract for `realine-core` and `@frankfmy/realine-core`. This library is
+Maintainer/developer contract for `viewbraid` and `@frankfmy/viewbraid`. This library is
 independent of application authoring, execution and business storage. Rust owns stream ordering,
 state transitions, validation and presence proposals. TypeScript contains transport/I/O
 orchestration and Wasm lifetime management, not an alternative stream or presence algorithm.
@@ -137,7 +137,7 @@ identity. Authoritative query/adaptor boundaries remain independent of presence 
 Rust public types derive portable TypeScript declarations. The build regenerates `protocol.ts` from
 those types; `--check-types` rejects drift. The package emits ESM, declarations, generated Wasm glue
 and the actual `.wasm`. Its exports are `.`, `./protocol`, `./lists`, `./window`, `./wasm`. Loading the `.wasm`
-is explicit: call `init_realine(bytesOrCompiledModule)` before constructing instances. `wasm_url`
+is explicit: call `init_viewbraid(bytesOrCompiledModule)` before constructing instances. `wasm_url`
 resolves the adjacent artifact in Bun and a browser host. There is no JS fallback if Wasm is
 missing.
 
@@ -149,7 +149,7 @@ second comparer. Failed reads or decode failures fence the handle and expose an 
 explicit. Hosts call tick and choose their own retry/backoff policy; the library starts no timer,
 socket, database or background service.
 
-Rust returns `ErrorCode`; the TS facade throws `RealineError` with that stable `code`. Codes include
+Rust returns `ErrorCode`; the TS facade throws `ViewbraidError` with that stable `code`. Codes include
 invalid configuration/scope/grant/time/revision/frame, oversized payload, denied, expired, disposed,
 not ready, busy, stale, exhausted identity counters and storage failure. Parser/provider internals,
 stacks and payload text are not serialized into Rust errors. `Subscription.error` distinguishes a

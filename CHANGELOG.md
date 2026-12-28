@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 · Viewbraid
+
+- Use `viewbraid` in Rust and `@frankfmy/viewbraid` in TypeScript. Initialization is
+  `init_viewbraid` and typed errors use `ViewbraidError`. The wire format is unchanged.
+- Drain an explicit batch via `StreamCore.take(limit, now_ms)` without unpacking a tagged response.
+- Use `load_viewbraid` to share an asynchronous load and retry after a failed fetch.
+- Verify package and native archive versions against the same manifest.
+
 ## 0.1.1
 
 - Prepare public npm distribution with explicit registry and access metadata.

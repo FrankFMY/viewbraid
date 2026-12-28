@@ -2,10 +2,10 @@
 
 import { Database } from "bun:sqlite";
 import assert from "node:assert/strict";
-import type { JsonValue } from "@frankfmy/realine-core";
-import { init_realine, RealineError, wasm_url } from "@frankfmy/realine-core";
-import type { ListAuthorization, ListIntent, ListProvider, ListRead } from "@frankfmy/realine-core/lists";
-import { ListClient, ListHub } from "@frankfmy/realine-core/lists";
+import type { JsonValue } from "@frankfmy/viewbraid";
+import { init_viewbraid, ViewbraidError, wasm_url } from "@frankfmy/viewbraid";
+import type { ListAuthorization, ListIntent, ListProvider, ListRead } from "@frankfmy/viewbraid/lists";
+import { ListClient, ListHub } from "@frankfmy/viewbraid/lists";
 
 interface Summary {
 	reference: string;
@@ -24,7 +24,7 @@ const order_intent = (tenant: string): ListIntent => ({
 	limit: 5,
 });
 export const run_sql_lists = async (): Promise<unknown> => {
-	init_realine(await Bun.file(wasm_url).arrayBuffer());
+	init_viewbraid(await Bun.file(wasm_url).arrayBuffer());
 	const db = new Database(":memory:");
 	const clients: ListClient<Summary, { total: string }>[] = [];
 	let revision = 10;
@@ -43,9 +43,9 @@ export const run_sql_lists = async (): Promise<unknown> => {
 		authorization_reads++;
 		const member = db.prepare<{ tenant: string; allowed: number }, [string]>("SELECT tenant,allowed FROM memberships WHERE actor=?").get(actor);
 		if (!member?.allowed || member.tenant !== intent.scope.tenant || intent.scope.resource !== "orders" || intent.projection !== "summary")
-			throw new RealineError("denied");
+			throw new ViewbraidError("denied");
 		if (intent.filter === null || typeof intent.filter !== "object" || Array.isArray(intent.filter) || intent.filter.state !== "open")
-			throw new RealineError("invalid_frame");
+			throw new ViewbraidError("invalid_frame");
 		return {
 			grant: { scope: intent.scope, actor_id: actor, session_id: `session-${actor}`, permission_version: "member-v1", expires_at_ms: 10000 },
 			access: "open-order-summaries-v1",
@@ -53,7 +53,7 @@ export const run_sql_lists = async (): Promise<unknown> => {
 	};
 	const provider: ListProvider<string> = {
 		authorize: (actor, intent, signal): Promise<ListAuthorization> =>
-			signal.aborted ? Promise.reject(new RealineError("not_ready")) : Promise.resolve(facts(actor, intent)),
+			signal.aborted ? Promise.reject(new ViewbraidError("not_ready")) : Promise.resolve(facts(actor, intent)),
 		read: (actor, { grant, request }, signal): Promise<ListRead> => {
 			const read = db.transaction((): ListRead => {
 				const current = facts(actor, request.query);
@@ -63,9 +63,9 @@ export const run_sql_lists = async (): Promise<unknown> => {
 					grant.permission_version !== current.grant.permission_version ||
 					current.access !== request.query.access
 				)
-					throw new RealineError("denied");
+					throw new ViewbraidError("denied");
 				const order = request.query.sort;
-				if (order.length !== 1 || order[0]?.field !== "reference" || order[0].direction !== "asc") throw new RealineError("invalid_frame");
+				if (order.length !== 1 || order[0]?.field !== "reference" || order[0].direction !== "asc") throw new ViewbraidError("invalid_frame");
 				let reference = "";
 				let anchor_id = "";
 				if (request.after) {
@@ -73,7 +73,7 @@ export const run_sql_lists = async (): Promise<unknown> => {
 					const anchor = db
 						.prepare<{ revision: number; reference: string }, [string, string]>("SELECT revision,reference FROM orders WHERE tenant=? AND id=?")
 						.get(request.query.scope.tenant, request.after.anchor_id);
-					if (!anchor || String(anchor.revision) !== request.after.anchor_revision) throw new RealineError("stale");
+					if (!anchor || String(anchor.revision) !== request.after.anchor_revision) throw new ViewbraidError("stale");
 					reference = anchor.reference;
 					anchor_id = request.after.anchor_id;
 				}

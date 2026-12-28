@@ -1,7 +1,7 @@
 import type { StreamDriver } from "./core.js";
 import { StreamCore } from "./core.js";
 import type { Cursor, ErrorCode, Event, Grant, JsonValue, Scope, Snapshot, StreamConfig, StreamView, SyncRequest } from "./protocol.js";
-import { RealineError } from "./wire.js";
+import { ViewbraidError } from "./wire.js";
 
 export interface StreamListener {
 	failed?(code: ErrorCode): void;
@@ -40,7 +40,7 @@ export class Subscription<T> {
 	private stop: (() => void) | null = null;
 	private task: Promise<void> | null = null;
 	private queued_sync: SyncRequest | null = null;
-	error: RealineError["code"] | "transport" | null = null;
+	error: ViewbraidError["code"] | "transport" | null = null;
 	constructor(options: SubscriptionOptions<T>) {
 		this.options = options;
 		this.core = options.core ?? new StreamCore(options.scope, options.config);
@@ -55,11 +55,11 @@ export class Subscription<T> {
 	pull(limit: number): TypedDelivery<T>[] {
 		try {
 			const { result } = this.core.dispatch({ kind: "take", limit }, this.options.now());
-			if (result.kind !== "deliveries") throw new RealineError("invalid_frame");
+			if (result.kind !== "deliveries") throw new ViewbraidError("invalid_frame");
 			return result.items.map((item): TypedDelivery<T> => ({ kind: item.kind, cursor: item.cursor, data: this.options.decode(item.data) }));
 		} catch (error) {
 			this.failed(error);
-			throw error instanceof RealineError ? error : new RealineError("invalid_frame");
+			throw error instanceof ViewbraidError ? error : new ViewbraidError("invalid_frame");
 		}
 	}
 	tick(): void {
@@ -87,8 +87,8 @@ export class Subscription<T> {
 	}
 
 	private begin(request?: SyncRequest): Promise<void> {
-		if (this.view().state === "disposed") return Promise.reject(new RealineError("disposed"));
-		if (this.task) return Promise.reject(new RealineError("busy"));
+		if (this.view().state === "disposed") return Promise.reject(new ViewbraidError("disposed"));
+		if (this.task) return Promise.reject(new ViewbraidError("busy"));
 		this.cleanup();
 		if (!request) this.core.dispatch({ kind: "disconnect" }, 0);
 		this.error = null;
@@ -123,7 +123,7 @@ export class Subscription<T> {
 				request,
 				{
 					failed: (code): void => {
-						if (!controller.signal.aborted) this.failed(new RealineError(code));
+						if (!controller.signal.aborted) this.failed(new ViewbraidError(code));
 					},
 					event: (frame): void => this.receive(frame, controller),
 					disconnected: (): void => {
@@ -143,13 +143,13 @@ export class Subscription<T> {
 			const snapshot = await this.options.transport.snapshot(request, controller.signal);
 			if (controller.signal.aborted) return;
 			const { result } = this.core.dispatch({ kind: "snapshot", snapshot: snapshot as Snapshot }, this.options.now());
-			if (result.kind !== "receive") throw new RealineError("invalid_frame");
+			if (result.kind !== "receive") throw new ViewbraidError("invalid_frame");
 			if (result.received.kind === "resync") this.queued_sync = result.received.request;
 			this.notify();
 		} catch (error) {
 			if (controller.signal.aborted) return;
 			this.failed(error);
-			throw error instanceof RealineError ? error : new RealineError("not_ready");
+			throw error instanceof ViewbraidError ? error : new ViewbraidError("not_ready");
 		}
 	}
 
@@ -157,7 +157,7 @@ export class Subscription<T> {
 		if (controller.signal.aborted) return;
 		try {
 			const { result } = this.core.dispatch({ kind: "event", event: frame as Event }, this.options.now());
-			if (result.kind !== "receive") throw new RealineError("invalid_frame");
+			if (result.kind !== "receive") throw new ViewbraidError("invalid_frame");
 			if (result.received.kind === "resync") {
 				if (this.task) this.queued_sync = result.received.request;
 				else
@@ -172,8 +172,8 @@ export class Subscription<T> {
 	}
 
 	private failed(error: unknown): void {
-		this.error = error instanceof RealineError ? error.code : "transport";
-		this.terminate(error instanceof RealineError && (error.code === "denied" || error.code === "expired") ? "revoke" : "disconnect");
+		this.error = error instanceof ViewbraidError ? error.code : "transport";
+		this.terminate(error instanceof ViewbraidError && (error.code === "denied" || error.code === "expired") ? "revoke" : "disconnect");
 	}
 	private terminate(kind: "disconnect" | "revoke"): void {
 		this.cleanup();

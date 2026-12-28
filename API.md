@@ -1,15 +1,27 @@
 # API guide
 
-All JavaScript APIs are ESM. Load bytes and call `init_realine(bytesOrWebAssemblyModule)` before
+All JavaScript APIs are ESM. Load bytes and call `init_viewbraid(bytesOrWebAssemblyModule)` before
 constructing native-backed objects. It returns void, not a readiness promise. `wasm_url` resolves
-the adjacent asset. `RealineError.code` exposes the Rust error vocabulary; errors contain no grant
+the adjacent asset. `ViewbraidError.code` exposes the Rust error vocabulary; errors contain no grant
 secrets or domain payload text.
+
+`await load_viewbraid(load)` passes a copy of the Wasm URL to the supplied loader. Return bytes
+or a compiled module, directly or via a promise. Concurrent callers share the first in-flight
+attempt. After failure all waiters reject and the next call can retry; after success later calls
+skip the loader. This state belongs to one ESM instance. Each worker or realm initializes its own.
+Network, status checks, timeout and asset policy belong to the caller. Do not initialize the same
+instance from inside its loader or race a second source of bytes against an in-flight call.
 
 ## Streams
 
-`StreamCore(scope, config)` provides `open(grant, now_ms)`, `dispatch(action, now_ms)`, `view()` and
+`StreamCore(scope, config)` provides `open(grant, now_ms)`, `take(limit, now_ms)`,
+`dispatch(action, now_ms)`, `view()` and
 idempotent terminal `dispose()`. Dispatch returns `{view, result}`; inspect the discriminant before
 using result fields. Decimal string revisions avoid JavaScript integer rounding.
+
+`take` returns a `Delivery[]` in queue order. It consumes at most `limit` entries (`u32`, zero
+consumes none) after the same time and grant checks as `dispatch({ kind: "take", limit }, now_ms)`.
+An empty batch is not evidence that the view is current. Check `view().state` as well.
 
 `Subscription<T>(options)` owns its core (including an injected `StreamDriver`) and transport
 lifetime. Supply `scope`, `config`, `now`, `decode`, `transport` and optionally `changed`.

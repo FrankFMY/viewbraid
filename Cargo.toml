@@ -1,16 +1,16 @@
 [package]
-name = "realine-core"
-version = "0.1.1"
+name = "viewbraid"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 publish = false
 license = "MIT OR Apache-2.0"
 description = "Scoped, transport-independent realtime lifecycle and presence mechanics"
 authors = ["Artem Prianishnikov <Pryanishnikovartem@gmail.com>"]
-repository = "https://github.com/FrankFMY/realine-core"
-homepage = "https://github.com/FrankFMY/realine-core"
-documentation = "https://github.com/FrankFMY/realine-core/blob/main/API.md"
-include = ["/src/**/*.rs", "/tests/**/*.rs", "/examples/*.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/API.md", "/BUILD.md", "/CORE_CONTRACT.md", "/LISTS_CONTRACT.md", "/WINDOW_CONTRACT.md", "/CONTRIBUTING.md", "/CHANGELOG.md", "/scripts/cargo.mjs", "/rust-toolchain.toml", "/LICENSE", "/LICENSE-MIT", "/LICENSE-APACHE", "/THIRD-PARTY-NOTICES.md", "/licenses/**"]
+repository = "https://github.com/FrankFMY/viewbraid"
+homepage = "https://github.com/FrankFMY/viewbraid"
+documentation = "https://github.com/FrankFMY/viewbraid/blob/main/API.md"
+include = ["/src/**/*.rs", "/tests/**/*.rs", "/examples/*.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/assets/recovery.png", "/API.md", "/BUILD.md", "/CORE_CONTRACT.md", "/LISTS_CONTRACT.md", "/WINDOW_CONTRACT.md", "/CONTRIBUTING.md", "/CHANGELOG.md", "/scripts/cargo.mjs", "/rust-toolchain.toml", "/LICENSE", "/LICENSE-MIT", "/LICENSE-APACHE", "/THIRD-PARTY-NOTICES.md", "/licenses/**"]
 
 [lib]
 crate-type = ["rlib", "cdylib"]
