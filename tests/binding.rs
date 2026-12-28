@@ -1,5 +1,5 @@
-use realine_core::*;
 use serde_json::json;
+use viewbraid::*;
 
 #[test]
 fn presence_json_binding_exposes_the_same_two_phase_journal_and_revocation() {

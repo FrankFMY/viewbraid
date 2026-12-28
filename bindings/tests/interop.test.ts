@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { initSync, WasmStream } from "../generated/wasm/realine_core.js";
+import { initSync, WasmStream } from "../generated/wasm/viewbraid.js";
 
 test("Bun loads the real Rust Wasm stream and executes its scoped state machine", async (): Promise<void> => {
 	// oxlint-disable-next-line node/no-sync -- Wasm instantiation, after asynchronous file loading.
-	initSync({ module: await readFile(new URL("../generated/wasm/realine_core_bg.wasm", import.meta.url)) });
+	initSync({ module: await readFile(new URL("../generated/wasm/viewbraid_bg.wasm", import.meta.url)) });
 	const scope = { product: "ide", tenant: "workspace", resource: "project", channel: "source" };
 	const core = new WasmStream(JSON.stringify(scope), JSON.stringify({ max_events: 4, max_buffer_bytes: 1024, max_payload_bytes: 256 }));
 	try {

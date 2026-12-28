@@ -1,4 +1,4 @@
-import { WasmList, WasmListPlan } from "../generated/wasm/realine_core.js";
+import { WasmList, WasmListPlan } from "../generated/wasm/viewbraid.js";
 import type { StreamDriver } from "./core.js";
 import type {
 	Cursor,
@@ -20,7 +20,7 @@ import type {
 	StreamView,
 	SyncRequest,
 } from "./protocol.js";
-import { construct, RealineError, to_json, unpack } from "./wire.js";
+import { construct, ViewbraidError, to_json, unpack } from "./wire.js";
 
 export const default_list_config: ListConfig = Object.freeze({
 	stream: Object.freeze({ max_events: 32, max_buffer_bytes: 2_097_152, max_payload_bytes: 262_144 }),
@@ -35,7 +35,7 @@ export class ListCore implements StreamDriver {
 		this.core = construct((): WasmList => new WasmList(to_json(request), to_json(config)));
 	}
 	action(action: ListAction, now_ms: number): ListOutput {
-		if (!this.core) throw new RealineError("disposed");
+		if (!this.core) throw new ViewbraidError("disposed");
 		return unpack<ListOutput>(this.core.call(to_json({ action, now_ms })));
 	}
 	dispatch(action: StreamAction, now_ms: number): StreamOutput {
@@ -44,7 +44,7 @@ export class ListCore implements StreamDriver {
 	}
 	open(grant: Grant, now_ms: number): SyncRequest {
 		const { result } = this.dispatch({ kind: "open", grant }, now_ms);
-		if (result.kind !== "sync") throw new RealineError("invalid_frame");
+		if (result.kind !== "sync") throw new ViewbraidError("invalid_frame");
 		return result.request;
 	}
 	custody(custody: ListCustody, now_ms: number): void {
@@ -77,22 +77,22 @@ export class ListPlan {
 		this.query_key = this.core.query_key();
 	}
 	private call(action: ListPlanAction): ListPlanOutput {
-		if (!this.core) throw new RealineError("disposed");
+		if (!this.core) throw new ViewbraidError("disposed");
 		return unpack<ListPlanOutput>(this.core.call(to_json(action)));
 	}
 	page(cursor: Cursor, rows: ListRow[], has_more: boolean): ListPage {
 		const result = this.call({ kind: "page", cursor, rows, has_more });
-		if (result.kind !== "page") throw new RealineError("invalid_frame");
+		if (result.kind !== "page") throw new ViewbraidError("invalid_frame");
 		return result.page;
 	}
 	advance(before: Cursor, after: Cursor): import("./protocol.js").CursorAdvance {
 		const result = this.call({ kind: "advance", before, after });
-		if (result.kind !== "advance") throw new RealineError("invalid_frame");
+		if (result.kind !== "advance") throw new ViewbraidError("invalid_frame");
 		return result.advance;
 	}
 	diff(cursor: Cursor, before: ListPage, after: ListPage, departures: ListDeparture[] = []): ListPatch {
 		const result = this.call({ kind: "diff", cursor, before, after, departures });
-		if (result.kind !== "patch") throw new RealineError("invalid_frame");
+		if (result.kind !== "patch") throw new ViewbraidError("invalid_frame");
 		return result.patch;
 	}
 	dispose(): void {

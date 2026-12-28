@@ -2,7 +2,7 @@ import { default_list_config, ListCore } from "./list-core.js";
 import type { JsonValue, ListConfig, ListCustody, ListRequest, ListRow, ListSlot, ListView } from "./protocol.js";
 import type { StreamTransport } from "./subscription.js";
 import { Subscription } from "./subscription.js";
-import { RealineError, to_json } from "./wire.js";
+import { ViewbraidError, to_json } from "./wire.js";
 
 export type TypedListRow<T> = Omit<ListRow, "value"> & { value: T };
 export type ClientListView<T, D> = Omit<ListView, "slots"> & {
@@ -28,7 +28,7 @@ export class ListClient<T, D extends JsonValue = JsonValue> {
 		const config = options.config ?? default_list_config;
 		this.max_draft_bytes = options.max_draft_bytes ?? 262144;
 		if (!Number.isInteger(this.max_draft_bytes) || this.max_draft_bytes < 1 || this.max_draft_bytes > 1048576)
-			throw new RealineError("invalid_config");
+			throw new ViewbraidError("invalid_config");
 		this.core = new ListCore(options.request, config);
 		this.connection = new Subscription({
 			core: this.core,
@@ -78,11 +78,11 @@ export class ListClient<T, D extends JsonValue = JsonValue> {
 	edit(id: string, draft: D): void {
 		const view = this.synchronize();
 		if (view.stream.state !== "live" || !view.slots.some((slot) => slot.id === id && (slot.row !== null || this.drafts.has(id))))
-			throw new RealineError("not_ready");
+			throw new ViewbraidError("not_ready");
 		const text = to_json(draft);
 		const bytes = new TextEncoder().encode(text).length;
 		const retained = [...this.drafts.values()].reduce((n, value) => n + value.bytes, 0) - (this.drafts.get(id)?.bytes ?? 0);
-		if (retained + bytes > this.max_draft_bytes) throw new RealineError("payload_too_large");
+		if (retained + bytes > this.max_draft_bytes) throw new ViewbraidError("payload_too_large");
 		this.guard_local((): void => this.core.custody({ ...view.custody, dirty: [...new Set([...view.custody.dirty, id])] }, this.options.now()));
 		this.drafts.set(id, { text, bytes });
 		this.options.changed?.();

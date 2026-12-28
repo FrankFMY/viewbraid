@@ -1,27 +1,20 @@
-# @frankfmy/realine-core
+# @frankfmy/viewbraid
 
-Typed ESM bindings to `realine-core` 0.1.1. The package contains the real Rust WebAssembly module,
-its generated loader and declarations. There is no JavaScript replacement and no runtime npm
-dependency. Version **0.1.1** is available as
-[@frankfmy/realine-core on npm](https://www.npmjs.com/package/@frankfmy/realine-core).
-
-```sh
-npm install @frankfmy/realine-core@0.1.1
-```
-
-Source builds and the older, immutable **v0.1.0** GitHub archive remain alternatives.
-The archive is a different version from npm 0.1.1:
+A realtime view can be connected and still be missing data. Viewbraid combines
+revision checks, scoped streams, presence and stable list windows. This package
+ships the Rust WebAssembly module, its generated loader and typed ESM bindings.
+There are no runtime npm dependencies.
 
 ```sh
-gh release download v0.1.0 --repo FrankFMY/realine-core --dir realine-core-release &&
-(cd realine-core-release && sha256sum --check SHA256SUMS) &&
-npm install ./realine-core-release/frankfmy-realine-core-0.1.0.tgz
+npm install @frankfmy/viewbraid@0.2.0
 ```
+
+[Recover a missing update](https://github.com/FrankFMY/viewbraid#node-and-bun-explicit-cold-initialization) · [API guide](https://github.com/FrankFMY/viewbraid/blob/main/API.md) · [Build from source](https://github.com/FrankFMY/viewbraid#build-and-verify-from-a-clone)
 
 ```js
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url, StreamCore } from "@frankfmy/realine-core";
-init_realine(await readFile(wasm_url));
+import { load_viewbraid, StreamCore } from "@frankfmy/viewbraid";
+await load_viewbraid(url => readFile(url));
 const core = new StreamCore(
   { product: "catalog", tenant: "demo", resource: "items", channel: "changes" },
   { max_events: 4, max_buffer_bytes: 4096, max_payload_bytes: 1024 }
@@ -31,24 +24,25 @@ core.dispose();
 ```
 
 Node 24 and Bun 1.4.2 are the runtime baselines. In browsers, fetch `wasm_url`, check the response,
-and call `init_realine(await response.arrayBuffer())` before any native-backed constructor. Byte
-loading is asynchronous; initialization itself is synchronous and idempotent. A cold import is
+and call `init_viewbraid(await response.arrayBuffer())` before any native-backed constructor. Byte
+loading is asynchronous; initialization itself is synchronous and idempotent. Concurrent `load_viewbraid` calls share one loader. After a load failure, retry with a new call.
+`StreamCore.take(limit, now_ms)` consumes a bounded batch of deliveries. A cold import is
 not initialization. Preserve the adjacent `dist` / `generated/wasm` layout when serving assets.
 
 Exports: the root has initialization, stream/subscription/presence APIs and protocol types;
 `/protocol` has generated types; `/lists` has ListCore, ListPlan, ListClient, ListHub and list types;
 `/window` has RevisionedWindow; `/wasm` resolves the raw Wasm asset, not a JavaScript module.
 
-Read [API](dist/API.md), [core](dist/CORE_CONTRACT.md), [lists](dist/LISTS_CONTRACT.md),
-[window](dist/WINDOW_CONTRACT.md) and [build](dist/BUILD.md) contracts. Hosts own current authority,
+Read [API](https://github.com/FrankFMY/viewbraid/blob/main/API.md), [core](https://github.com/FrankFMY/viewbraid/blob/main/CORE_CONTRACT.md), [lists](https://github.com/FrankFMY/viewbraid/blob/main/LISTS_CONTRACT.md),
+[window](https://github.com/FrankFMY/viewbraid/blob/main/WINDOW_CONTRACT.md) and [build](https://github.com/FrankFMY/viewbraid/blob/main/BUILD.md) contracts. Hosts own current authority,
 domain validation, clocks, total quotas, consistent provider snapshots and revocation delivery.
 The loaded window retains complete host-admitted values outside the bounded native identity
 projection: it has no implicit total loaded-row or value-byte cap and never silently truncates.
 Dispose or stop owned handles. Cancellation cannot undo external storage or queries.
 
 MIT OR Apache-2.0, at your option. Copyright 2026 Artem Prianishnikov (FrankFMY).
-Full [MIT](dist/LICENSE-MIT), [Apache](dist/LICENSE-APACHE) and
-[third-party notices](dist/THIRD-PARTY-NOTICES.md) are included, with Unicode-3.0 and ts-rs notices.
+Full [MIT](https://github.com/FrankFMY/viewbraid/blob/main/LICENSE-MIT), [Apache](https://github.com/FrankFMY/viewbraid/blob/main/LICENSE-APACHE) and
+[third-party notices](https://github.com/FrankFMY/viewbraid/blob/main/THIRD-PARTY-NOTICES.md) are included, with Unicode-3.0 and ts-rs notices.
 
 ## Author and contact
 

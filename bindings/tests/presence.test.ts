@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import type { PreparedPresence } from "../src/index.js";
-import { init_realine, PresenceCore, PresenceHost, RealineError, wasm_url } from "../src/index.js";
+import { init_viewbraid, PresenceCore, PresenceHost, ViewbraidError, wasm_url } from "../src/index.js";
 
 const scope = { product: "ide", tenant: "workspace", resource: "project", channel: "presence" };
 const key = { actor_id: "author", session_id: "session", connection_id: "server-connection" };
@@ -10,7 +10,7 @@ const grant = { scope, actor_id: "author", session_id: "session", permission_ver
 const config = { idle_after_ms: 100, uncertain_after_ms: 50, offline_after_ms: 200 };
 
 test("transactional authority errors clear pending presence instead of enabling journal retry", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	for (const code of ["denied", "expired", "invalid_grant", "invalid_scope"] as const) {
 		let denied = false;
 		const core = new PresenceCore(scope, key, config);
@@ -19,7 +19,7 @@ test("transactional authority errors clear pending presence instead of enabling 
 			{
 				current: async (): Promise<typeof grant> => grant,
 				store: async (): Promise<void> => {
-					if (denied) throw new RealineError(code);
+					if (denied) throw new ViewbraidError(code);
 				},
 			},
 			(): number => 100,
@@ -37,7 +37,7 @@ test("transactional authority errors clear pending presence instead of enabling 
 });
 
 test("disposing during a journal acknowledgement fences late commit and new work", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	let entered!: () => void;
 	let release!: () => void;
 	let active_signal: AbortSignal | null = null;
@@ -74,7 +74,7 @@ test("disposing during a journal acknowledgement fences late commit and new work
 });
 
 test("TS server host persists the Rust proposal and retries a lost journal acknowledgement exactly", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	let now = 100;
 	let allowed = true;
 	let lose_ack = false;
@@ -85,7 +85,7 @@ test("TS server host persists the Rust proposal and retries a lost journal ackno
 		core,
 		{
 			current: async (): Promise<typeof grant> => {
-				if (!allowed) throw new RealineError("denied");
+				if (!allowed) throw new ViewbraidError("denied");
 				return grant;
 			},
 			store: async (_grant, proposal): Promise<void> => {

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import type { Event, Grant, JsonValue, Snapshot, StreamListener, SyncRequest } from "../src/index.js";
-import { init_realine, Subscription, wasm_url } from "../src/index.js";
+import { init_viewbraid, Subscription, wasm_url } from "../src/index.js";
 
 const scope = { product: "dispatch", tenant: "company-a", resource: "fleet", channel: "vehicles" };
 const config = { max_events: 4, max_buffer_bytes: 1024, max_payload_bytes: 256 };
@@ -13,7 +13,7 @@ const decode = (value: JsonValue): { count: number } => {
 };
 
 test("a source restart while its replacement snapshot is in flight completes a new Rust synchronization", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	let active: { request: SyncRequest; listener: StreamListener } | null = null;
 	let reads = 0;
 	const stream = new Subscription({
@@ -56,7 +56,7 @@ test("a source restart while its replacement snapshot is in flight completes a n
 });
 
 test("disposal cancels an in-flight read and late callbacks cannot restore protected data", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	let release!: (value: Snapshot) => void;
 	let entered!: () => void;
 	const started = new Promise<void>((resolve): void => {
@@ -104,7 +104,7 @@ test("disposal cancels an in-flight read and late callbacks cannot restore prote
 });
 
 test("injected transport connects before snapshot and automatically resyncs Rust-detected gaps", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	let request: SyncRequest | null = null;
 	let listener: StreamListener | null = null;
 	let snapshot_revision = "10";

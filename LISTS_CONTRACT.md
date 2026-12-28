@@ -1,6 +1,6 @@
-# Realine lists and windows
+# Viewbraid lists and windows
 
-Maintainer/developer contract for native `realine-core` and `@frankfmy/realine-core/lists`. Rust owns
+Maintainer/developer contract for native `viewbraid` and `@frankfmy/viewbraid/lists`. Rust owns
 query/page identity, admission, cursor progression, delta construction and stable window state.
 TypeScript owns asynchronous authorization, provider/transport lifetime, query grouping and local
 JSON input buffers. The library has no business tables, user schema, SQL compiler, UI framework or

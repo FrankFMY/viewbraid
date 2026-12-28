@@ -1,5 +1,5 @@
-use realine_core::*;
 use serde_json::json;
+use viewbraid::*;
 #[test]
 fn a_same_epoch_resync_cannot_regress_an_observed_record_revision() {
     let scope = Scope {

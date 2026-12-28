@@ -1,9 +1,10 @@
 {
-  "name": "@frankfmy/realine-core",
-  "version": "0.1.1",
+  "name": "@frankfmy/viewbraid",
+  "version": "0.2.0",
   "private": false,
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
+  "keywords": ["realtime", "webassembly", "rust", "typescript", "subscriptions", "presence", "pagination", "stream-processing"],
   "sideEffects": false,
   "engines": {
     "node": ">=24",
@@ -27,7 +28,7 @@
       "types": "./dist/lists.d.ts",
       "import": "./dist/lists.js"
     },
-    "./wasm": "./generated/wasm/realine_core_bg.wasm",
+    "./wasm": "./generated/wasm/viewbraid_bg.wasm",
     "./window": {
       "types": "./dist/window.d.ts",
       "import": "./dist/window.js"
@@ -42,7 +43,7 @@
   "license": "MIT OR Apache-2.0",
   "description": "Scoped realtime streams, presence and stable list windows powered by Rust and WebAssembly",
   "author": { "name": "Artem Prianishnikov", "email": "Pryanishnikovartem@gmail.com", "url": "https://frankfmy.com" },
-  "repository": { "type": "git", "url": "https://github.com/FrankFMY/realine-core.git", "directory": "bindings" },
-  "homepage": "https://github.com/FrankFMY/realine-core#readme",
-  "bugs": { "url": "https://github.com/FrankFMY/realine-core/issues" }
+  "repository": { "type": "git", "url": "git+https://github.com/FrankFMY/viewbraid.git", "directory": "bindings" },
+  "homepage": "https://github.com/FrankFMY/viewbraid#readme",
+  "bugs": { "url": "https://github.com/FrankFMY/viewbraid/issues" }
 }

@@ -1,14 +1,20 @@
-# realine-core
+# Viewbraid
 
-Scoped realtime streams, server presence, and stable list windows, with one Rust implementation
-shared by native hosts and TypeScript through WebAssembly.
+**Keep a live list honest when updates go missing, rows move or access changes.**
 
-I want a realtime view to make its uncertainty visible: a missing event should trigger a fresh
-baseline, revoked data should disappear, and a reordered list should not move an editor out from
-under its user. I keep those lifecycle and ordering rules in Rust so native and browser hosts can
-exercise the same protocol. Transport, authorization and storage remain explicit host interfaces.
+A user is editing a row at revision 41. An update arrives for 43, based on 42.
+The view is missing the change that led to 42. Viewbraid signals that the stream
+needs a new baseline. A separately managed list window lets the application decide
+when to adopt a new order without moving an edit underneath the user.
 
-The project includes:
+[TypeScript API](API.md) · [Rust example](examples/stream.rs) · [Stream contract](CORE_CONTRACT.md) · [Build guide](BUILD.md)
+
+![Revision 42 is missing. Request a new baseline before treating the view as current.](assets/recovery.png)
+
+## What runs where
+
+Rust owns the state machines. The ESM package ships the compiled WebAssembly and
+typed bindings, so an application needs no Rust toolchain or runtime npm dependencies.
 
 - `Stream`: causal snapshot/event delivery with scope, generation, revision and byte bounds.
 - `Presence` and `PresenceHost`: prepare/store/commit observations with exact lost-ack retry.
@@ -22,59 +28,38 @@ This is not a server, database, authorization policy, query language, UI framewo
 controller. It creates no sockets, timers or background services. There is no JavaScript replacement
 for the Rust algorithms, and no fallback when Wasm is unavailable.
 
-## Install from npm
-
-The ESM package [@frankfmy/realine-core on npm](https://www.npmjs.com/package/@frankfmy/realine-core)
-is available at version **0.1.1**, including the compiled Rust WebAssembly module.
+## Install
 
 ```sh
-npm install @frankfmy/realine-core@0.1.1
+npm install @frankfmy/viewbraid@0.2.0
 ```
 
-Source builds and the older, immutable assets from the
-[v0.1.0 release](https://github.com/FrankFMY/realine-core/releases/tag/v0.1.0) remain alternatives.
-The archive is a different version from npm 0.1.1. Download and verify it before installation:
+[Package](https://www.npmjs.com/package/@frankfmy/viewbraid) · [GitHub releases](https://github.com/FrankFMY/viewbraid/releases)
 
-```sh
-# gh is only needed for this download; alternatively use the release page.
-gh release download v0.1.0 --repo FrankFMY/realine-core --dir realine-core-release &&
-(cd realine-core-release && sha256sum --check SHA256SUMS) &&
-npm install ./realine-core-release/frankfmy-realine-core-0.1.0.tgz
-```
-
-The v0.1.0 download instructions remain independent of registry availability.
-For Bun, replace the final `npm install` command with `bun add` using the same local archive;
-keep the download and checksum commands chained before it.
-You can also build and pack the source below. The installed package needs no Rust compiler
-and has no runtime npm dependencies.
-
-For native Rust using the v0.1.0 GitHub release, unpack `realine-core-0.1.0.crate` (a gzip tar archive) and use a path dependency:
+You can also [build from source](#build-and-verify-from-a-clone). For a local install,
+run `bun run pack` at the repository root after building, then install the generated
+`.tgz` from your application. For Rust use a path dependency to the checkout; the
+crate has `publish = false` and does not require a crates.io listing.
 
 ```toml
 [dependencies]
-realine-core = { path = "../realine-core-0.1.0" }
+viewbraid = { path = "../viewbraid" }
 ```
 
-The crate has `publish = false`; no crates.io installation is assumed. From a source checkout,
-run the minimal [native example](examples/stream.rs):
-
-```sh
-node scripts/cargo.mjs run --locked --example stream
-```
-
-It opens a synthetic scoped stream, accepts one snapshot and drains the resulting delivery.
+Run `node scripts/cargo.mjs run --locked --example stream` from the checkout to open a
+synthetic scoped stream, accept one snapshot and drain the delivery.
 
 ## Node and Bun: explicit cold initialization
 
 Use Node 24 or Bun 1.4.2 or newer. These are the tested baseline versions, not a guarantee about
-every newer runtime. Save this as `example.mjs` after installing the tarball:
+every newer runtime. Save this as `example.mjs` after installation:
 
 ```js
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url, StreamCore } from "@frankfmy/realine-core";
+import { load_viewbraid, StreamCore } from "@frankfmy/viewbraid";
 
-// Reading bytes is asynchronous; init_realine itself is synchronous and idempotent.
-init_realine(await readFile(wasm_url));
+// Concurrent callers share this load. A failed read can be retried.
+await load_viewbraid(url => readFile(url));
 const scope = { product: "catalog", tenant: "demo", resource: "items", channel: "changes" };
 const core = new StreamCore(scope, { max_events: 4, max_buffer_bytes: 4096, max_payload_bytes: 1024 });
 try {
@@ -82,8 +67,22 @@ try {
   const sync = core.open({ scope, actor_id: "reader", session_id: "session",
     permission_version: "1", expires_at_ms: 1000 }, 100);
   core.dispatch({ kind: "snapshot", snapshot: { scope, generation: sync.generation,
-    epoch: "catalog-1", revision: "0", data: { count: 0 } } }, 100);
-  console.log(core.dispatch({ kind: "take", limit: 1 }, 100).result);
+    epoch: "catalog-1", revision: "41", data: { count: 7 } } }, 100);
+  console.log(core.take(1, 100)[0]?.data); // { count: 7 }
+
+  // This change depends on revision 42, which this client never received.
+  const { result } = core.dispatch({ kind: "event", event: {
+    scope, generation: sync.generation, epoch: "catalog-1",
+    previous: "42", revision: "43", data: { increment: 1 }
+  } }, 101);
+  if (result.kind === "receive" && result.received.kind === "resync") {
+    console.log(result.received.reason, core.view().state); // gap syncing
+    // In a real app, ask the server for an authorized snapshot using this request.
+    const request = result.received.request;
+    core.dispatch({ kind: "snapshot", snapshot: { scope, generation: request.generation,
+      epoch: "catalog-1", revision: "43", data: { count: 11 } } }, 102);
+    console.log(core.take(1, 102)[0]?.data, core.view().state); // { count: 11 } live
+  }
 } finally {
   core.dispose();
 }
@@ -103,16 +102,16 @@ preserve the `wasm_url` reference. Serve Wasm as `application/wasm`.
 ```html
 <script type="importmap">
 {"imports": {
-  "@frankfmy/realine-core": "./node_modules/@frankfmy/realine-core/dist/index.js",
-  "@frankfmy/realine-core/window": "./node_modules/@frankfmy/realine-core/dist/window.js"
+  "@frankfmy/viewbraid": "./node_modules/@frankfmy/viewbraid/dist/index.js",
+  "@frankfmy/viewbraid/window": "./node_modules/@frankfmy/viewbraid/dist/window.js"
 }}
 </script>
 <script type="module">
-import { init_realine, wasm_url } from "@frankfmy/realine-core";
-import { RevisionedWindow } from "@frankfmy/realine-core/window";
+import { init_viewbraid, wasm_url } from "@frankfmy/viewbraid";
+import { RevisionedWindow } from "@frankfmy/viewbraid/window";
 const response = await fetch(wasm_url);
 if (!response.ok) throw new Error(`Wasm fetch failed: ${response.status}`);
-init_realine(await response.arrayBuffer());
+init_viewbraid(await response.arrayBuffer());
 const window = new RevisionedWindow(
   { product: "catalog", tenant: "demo", resource: "items", channel: "list" }, "summary"
 );
@@ -132,11 +131,11 @@ This does not qualify every browser, operating system, bundler or deployment pol
 
 | Export | Contents |
 | --- | --- |
-| `@frankfmy/realine-core` | `init_realine`, `wasm_url`, `RealineError`, `StreamCore`, `Subscription`, `PresenceCore`, `PresenceHost`, protocol types |
-| `@frankfmy/realine-core/protocol` | Rust-generated protocol types; runtime module is empty |
-| `@frankfmy/realine-core/lists` | `ListCore`, `ListPlan`, `ListClient`, `ListHub`, `default_list_config`, list types |
-| `@frankfmy/realine-core/window` | `RevisionedWindow` |
-| `@frankfmy/realine-core/wasm` | Raw `.wasm` asset, resolved as a URL/path; not a JavaScript module |
+| `@frankfmy/viewbraid` | `load_viewbraid`, `init_viewbraid`, `wasm_url`, `ViewbraidError`, `StreamCore`, `Subscription`, `PresenceCore`, `PresenceHost`, protocol types |
+| `@frankfmy/viewbraid/protocol` | Rust-generated protocol types; runtime module is empty |
+| `@frankfmy/viewbraid/lists` | `ListCore`, `ListPlan`, `ListClient`, `ListHub`, `default_list_config`, list types |
+| `@frankfmy/viewbraid/window` | `RevisionedWindow` |
+| `@frankfmy/viewbraid/wasm` | Raw `.wasm` asset, resolved as a URL/path; not a JavaScript module |
 
 Read [API.md](API.md), the [core contract](CORE_CONTRACT.md), [lists contract](LISTS_CONTRACT.md),
 [window contract](WINDOW_CONTRACT.md), and [build contract](BUILD.md). The installed package includes
@@ -153,7 +152,7 @@ ceiling. A native list page admits at most 1000 rows and a 256 KiB frame. Defaul
 specified in the contracts. `RevisionedWindow` partitions identity projections into 250-row native
 parts and never truncates the loaded selection. Its host owns the **total loaded rows and payload
 bytes**; large values stay outside the native wire budget. It is not a way to send unlimited list
-frames. No speed, security audit or production-readiness certification is claimed.
+frames.
 
 ## Build and verify from a clone
 
@@ -161,8 +160,8 @@ Install Rust 1.94.0 with rustfmt, Clippy and the wasm32 target, Node 24, Bun 1.4
 wasm-bindgen CLI. The commands below run from this repository root:
 
 ```sh
-git clone https://github.com/FrankFMY/realine-core.git
-cd realine-core
+git clone https://github.com/FrankFMY/viewbraid.git
+cd viewbraid
 rustup toolchain install 1.94.0 --profile minimal --component rustfmt --component clippy
 rustup target add wasm32-unknown-unknown --toolchain 1.94.0
 cargo +1.94.0 install wasm-bindgen-cli --version 0.2.105 --locked
@@ -186,7 +185,7 @@ checks and the limits of reproducibility. Hosted workflows are not required for 
 
 ## Continuous integration
 
-[CI runs](https://github.com/FrankFMY/realine-core/actions/workflows/ci.yml) run on
+[CI runs](https://github.com/FrankFMY/viewbraid/actions/workflows/ci.yml) run on
 pull requests, pushes to `main`, and manual dispatch with Node 24.20.0, Bun 1.4.2,
 the repository-pinned Rust 1.94.0 toolchain and wasm-bindgen 0.2.105.
 They cover formatting, native check/Clippy/tests, genuine Wasm generation,

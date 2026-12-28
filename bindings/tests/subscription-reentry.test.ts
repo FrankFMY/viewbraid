@@ -1,14 +1,14 @@
 /* oxlint-disable eslint/require-await -- Fixture authorization is a real asynchronous transport seam. */
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, Subscription, wasm_url } from "../src/index.js";
+import { init_viewbraid, Subscription, wasm_url } from "../src/index.js";
 import type { Grant, Snapshot, SyncRequest } from "../src/protocol.js";
 import type { StreamListener } from "../src/subscription.js";
 
 test.each(["complete", "dispose"] as const)(
 	"A to B to synchronous C retains ready/busy custody through the held newest snapshot: %s",
 	async (finish): Promise<void> => {
-		init_realine(await readFile(wasm_url));
+		init_viewbraid(await readFile(wasm_url));
 		const scope = { product: "ide", tenant: "a", resource: "projects", channel: "list" };
 		const grant: Grant = { scope, actor_id: "actor", session_id: "session", permission_version: "1", expires_at_ms: 10000 };
 		const listeners: { request: SyncRequest; listener: StreamListener; signal: AbortSignal; stops: number }[] = [];
@@ -88,7 +88,7 @@ test.each(["complete", "dispose"] as const)(
 );
 
 test("synchronous listen delivery cannot reenter a recovery attempt before its custody is registered", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const scope = { product: "ide", tenant: "a", resource: "projects", channel: "list" };
 	const grant: Grant = { scope, actor_id: "actor", session_id: "session", permission_version: "1", expires_at_ms: 10000 };
 	let first: { request: SyncRequest; listener: import("../src/subscription.js").StreamListener } | null = null;

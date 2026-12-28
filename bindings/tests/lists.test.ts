@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
-import { init_realine, wasm_url } from "../src/index.js";
+import { init_viewbraid, wasm_url } from "../src/index.js";
 import { ListCore } from "../src/list-core.js";
 import type { Grant, ListConfig, ListRequest } from "../src/protocol.js";
 
@@ -23,7 +23,7 @@ export const config: ListConfig = {
 export const grant: Grant = { scope: request.query.scope, actor_id: "actor", session_id: "session", permission_version: "1", expires_at_ms: 10000 };
 
 test("TS list core materializes rows through the actual owning Rust/Wasm engine", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const core = new ListCore(request, config);
 	try {
 		const sync = core.open(grant, 1);

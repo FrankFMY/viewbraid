@@ -1,5 +1,5 @@
-use realine_core::*;
 use ts_rs::{Config, TS};
+use viewbraid::*;
 
 fn main() {
     let cfg = Config::new();

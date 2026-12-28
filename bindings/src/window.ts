@@ -1,5 +1,5 @@
 import type { Cursor, Grant, JsonValue, ListCustody, ListPage, ListRequest, ListRow, ListView, Scope } from "./index.js";
-import { RealineError } from "./index.js";
+import { ViewbraidError } from "./index.js";
 import { ListCore, ListPlan } from "./list-core.js";
 
 /** Current-page materialization only; SQL, permissions and domain cursors remain with the caller. */
@@ -24,8 +24,8 @@ export class RevisionedWindow {
 	}
 	update(cursor: Cursor, rows: ListRow[]): void {
 		const previous = this.view();
-		if (previous.stream.state === "disposed") throw new RealineError("disposed");
-		if (new Set(rows.map((row) => row.id)).size !== rows.length) throw new RealineError("invalid_frame");
+		if (previous.stream.state === "disposed") throw new ViewbraidError("disposed");
+		if (new Set(rows.map((row) => row.id)).size !== rows.length) throw new ViewbraidError("invalid_frame");
 		if (this.previous) this.parts[0]!.advance(this.previous, cursor);
 		if (
 			previous.stream.state === "live" &&
@@ -33,7 +33,7 @@ export class RevisionedWindow {
 			this.previous.revision === cursor.revision &&
 			JSON.stringify([...this.values.values()]) !== JSON.stringify(rows)
 		)
-			throw new RealineError("invalid_revision");
+			throw new ViewbraidError("invalid_revision");
 		const values = new Map(rows.map((row) => [row.id, structuredClone(row)]));
 		if (this.previous?.epoch === cursor.epoch) {
 			const observed = new Map(previous.slots.map((slot) => [slot.id, slot.observed_revision]));
@@ -44,10 +44,10 @@ export class RevisionedWindow {
 					try {
 						this.parts[0]!.advance({ epoch: cursor.epoch, revision }, { epoch: cursor.epoch, revision: row.revision });
 					} catch {
-						throw new RealineError("invalid_revision");
+						throw new ViewbraidError("invalid_revision");
 					}
 					if (known && revision === row.revision && JSON.stringify(known.value) !== JSON.stringify(row.value))
-						throw new RealineError("invalid_revision");
+						throw new ViewbraidError("invalid_revision");
 				}
 			}
 		}
@@ -92,7 +92,7 @@ export class RevisionedWindow {
 		this.values = values;
 	}
 	accept(): void {
-		if (this.parts.some((part) => part.view().custody.dirty.length > 0)) throw new RealineError("busy");
+		if (this.parts.some((part) => part.view().custody.dirty.length > 0)) throw new ViewbraidError("busy");
 		const custody = this.view().custody;
 		for (const part of this.parts) part.accept();
 		this.metadata.clear();
@@ -107,7 +107,7 @@ export class RevisionedWindow {
 	}
 	interaction(custody: ListCustody): void {
 		const view = this.view();
-		if (view.stream.state === "disposed") throw new RealineError("disposed");
+		if (view.stream.state === "disposed") throw new ViewbraidError("disposed");
 		const known = new Set(view.slots.map((slot) => slot.id));
 		if (
 			[custody.selection, custody.dirty].some((ids) => new Set(ids).size !== ids.length || ids.some((id) => !known.has(id))) ||
@@ -117,7 +117,7 @@ export class RevisionedWindow {
 					!Number.isFinite(custody.anchor.offset_px) ||
 					(Math.round(custody.anchor.offset_px) < -2147483648 || Math.round(custody.anchor.offset_px) > 2147483647)))
 		)
-			throw new RealineError("invalid_frame");
+			throw new ViewbraidError("invalid_frame");
 		for (const part of this.parts) {
 			const ids = new Set(part.view().slots.map((slot) => slot.id));
 			part.interaction({
@@ -226,11 +226,11 @@ class WindowPart {
 			false,
 		);
 		const state = this.core.view();
-		if (state.state === "disposed") throw new RealineError("disposed");
+		if (state.state === "disposed") throw new ViewbraidError("disposed");
 		const baseline = state.state !== "live" || !this.previous;
 		const advance = this.previous ? this.plan.advance(this.previous.cursor, cursor) : null;
 		if (!baseline && advance === "same") {
-			if (JSON.stringify(this.previous!.page) !== JSON.stringify(page)) throw new RealineError("invalid_revision");
+			if (JSON.stringify(this.previous!.page) !== JSON.stringify(page)) throw new ViewbraidError("invalid_revision");
 			return (): void => {};
 		}
 		// Validate every native delta before the owner mutates any partition.
@@ -246,7 +246,7 @@ class WindowPart {
 					snapshot.generation = result.received.request.generation;
 					result = this.core.dispatch({ kind: "snapshot", snapshot }, 0).result;
 				}
-				if (result.kind !== "receive" || result.received.kind !== "accepted") throw new RealineError("not_ready");
+				if (result.kind !== "receive" || result.received.kind !== "accepted") throw new ViewbraidError("not_ready");
 			} else {
 				this.core.dispatch(
 					{

@@ -34,7 +34,7 @@ execFileSync("node", ["scripts/cargo.mjs", "build", "--locked", "--target", "was
 });
 rmSync(new URL("../dist", import.meta.url), { recursive: true, force: true });
 rmSync(new URL("../generated/wasm", import.meta.url), { recursive: true, force: true });
-run("wasm-bindgen", ["--target", "web", "--out-dir", "generated/wasm", "../target/wasm32-unknown-unknown/release/realine_core.wasm"]);
+run("wasm-bindgen", ["--target", "web", "--out-dir", "generated/wasm", "../target/wasm32-unknown-unknown/release/viewbraid.wasm"]);
 run(`${root}node_modules/.bin/tsc`, ["-p", "tsconfig.build.json"]);
 for (const file of [
 	"API.md",
@@ -51,4 +51,4 @@ for (const file of [
 }
 mkdirSync(new URL("../dist/licenses", import.meta.url), { recursive: true });
 cpSync(new URL("../../licenses", import.meta.url), new URL("../dist/licenses", import.meta.url), { recursive: true });
-console.log("REALINE_BUILD_PASS: native-generated protocol, Wasm, ESM and declarations");
+console.log("VIEWBRAID_BUILD_PASS: native-generated protocol, Wasm, ESM and declarations");

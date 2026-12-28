@@ -1,5 +1,5 @@
-use realine_core::{Grant, Scope, Snapshot, Stream, StreamConfig};
 use serde_json::json;
+use viewbraid::{Grant, Scope, Snapshot, Stream, StreamConfig};
 
 fn main() {
     let scope = Scope {

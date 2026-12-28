@@ -1,7 +1,7 @@
 # RevisionedWindow contract
 
-`@frankfmy/realine-core/window` exposes `RevisionedWindow`, a local adapter for a complete,
-already authorized loaded selection. Call `init_realine(bytes)` from the root export before
+`@frankfmy/viewbraid/window` exposes `RevisionedWindow`, a local adapter for a complete,
+already authorized loaded selection. Call `init_viewbraid(bytes)` from the root export before
 constructing it. Initialization is explicit and synchronous once bytes are available; fetching
 or reading those bytes is asynchronous. A cold constructor reports `not_ready`.
 

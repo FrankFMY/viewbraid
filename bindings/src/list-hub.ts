@@ -15,7 +15,7 @@ import type {
 	SyncRequest,
 } from "./protocol.js";
 import type { StreamListener, StreamTransport } from "./subscription.js";
-import { RealineError, to_json } from "./wire.js";
+import { ViewbraidError, to_json } from "./wire.js";
 
 export type ListIntent = Omit<ListQuery, "access">;
 export interface ListAuthorization {
@@ -92,7 +92,7 @@ export class ListHub<C> {
 			[options.max_subscribers, 10000],
 			[options.max_refresh_rounds, 64],
 		] as const)
-			if (!Number.isInteger(value) || value < 1 || value > max) throw new RealineError("invalid_config");
+			if (!Number.isInteger(value) || value < 1 || value > max) throw new ViewbraidError("invalid_config");
 		this.options = { ...options };
 		this.config = JSON.parse(to_json(options.config ?? default_list_config)) as ListConfig;
 	}
@@ -102,9 +102,9 @@ export class ListHub<C> {
 		after: PageCursor | null = null,
 		signal: AbortSignal = new AbortController().signal,
 	): Promise<{ grant: Grant; request: ListRequest }> {
-		if (this.closed) throw new RealineError("disposed");
-		if (signal.aborted) throw new RealineError("not_ready");
-		if (this.authorizations.size >= this.options.max_subscribers) throw new RealineError("busy");
+		if (this.closed) throw new ViewbraidError("disposed");
+		if (signal.aborted) throw new ViewbraidError("not_ready");
+		if (this.authorizations.size >= this.options.max_subscribers) throw new ViewbraidError("busy");
 		const { scope, projection, filter, sort, limit } = JSON.parse(to_json(intent)) as ListIntent;
 		const query = { scope, projection, filter, sort, limit };
 		const controller = new AbortController();
@@ -113,8 +113,8 @@ export class ListHub<C> {
 		this.authorizations.add(controller);
 		try {
 			const authorization = await this.options.provider.authorize(context, query, controller.signal);
-			if (this.closed) throw new RealineError("disposed");
-			if (controller.signal.aborted) throw new RealineError("not_ready");
+			if (this.closed) throw new ViewbraidError("disposed");
+			if (controller.signal.aborted) throw new ViewbraidError("not_ready");
 			const { grant, access } = JSON.parse(to_json(authorization)) as ListAuthorization;
 			const request: ListRequest = { query: { ...query, access }, after: JSON.parse(to_json(after)) as PageCursor | null };
 			const core = new ListCore(request, this.config);
@@ -136,14 +136,14 @@ export class ListHub<C> {
 		return {
 			authorize: async (_scope, signal): Promise<Grant> => {
 				const authorization = await this.authorize(context, request.query, request.after, signal);
-				if (authorization.request.query.access !== request.query.access) throw new RealineError("denied");
+				if (authorization.request.query.access !== request.query.access) throw new ViewbraidError("denied");
 				grant = authorization.grant;
 				return grant;
 			},
 			listen: (sync, listener, signal): Promise<() => void> => {
-				if (this.closed) throw new RealineError("disposed");
-				if (!grant || signal.aborted) throw new RealineError("denied");
-				if (this.stats().subscribers >= this.options.max_subscribers || (active && !active.member.closed)) throw new RealineError("busy");
+				if (this.closed) throw new ViewbraidError("disposed");
+				if (!grant || signal.aborted) throw new ViewbraidError("denied");
+				if (this.stats().subscribers >= this.options.max_subscribers || (active && !active.member.closed)) throw new ViewbraidError("busy");
 				const scope = request.query.scope;
 				if (
 					sync.session_id !== grant.session_id ||
@@ -156,14 +156,14 @@ export class ListHub<C> {
 					sync.generation < 1 ||
 					sync.generation > 4294967295
 				)
-					throw new RealineError("invalid_frame");
+					throw new ViewbraidError("invalid_frame");
 				const plan = new ListPlan(request, this.config);
 				let group = this.groups.get(plan.key);
 				if (group) plan.dispose();
 				else {
 					if (new Set([...this.groups.values(), ...this.in_flight]).size >= this.options.max_groups) {
 						plan.dispose();
-						throw new RealineError("busy");
+						throw new ViewbraidError("busy");
 					}
 					group = { request, plan, members: new Set(), controller: new AbortController(), task: null, result: null, alive: true, dirty: false };
 					this.groups.set(plan.key, group);
@@ -180,14 +180,14 @@ export class ListHub<C> {
 				return Promise.resolve(close);
 			},
 			snapshot: async (sync, signal): Promise<Snapshot> => {
-				if (!active || active.member.closed || signal.aborted) throw new RealineError("not_ready");
+				if (!active || active.member.closed || signal.aborted) throw new ViewbraidError("not_ready");
 				const { group, member } = active;
 				if (!group.result && !group.task) {
 					this.schedule(group);
 				}
 				if (group.task) await group.task;
 				await this.current(group, member, signal);
-				if (!group.alive || member.closed || signal.aborted || !group.result) throw new RealineError("not_ready");
+				if (!group.alive || member.closed || signal.aborted || !group.result) throw new ViewbraidError("not_ready");
 				return { scope: sync.scope, generation: sync.generation, ...group.result.cursor, data: JSON.parse(to_json(group.result.page)) as JsonValue };
 			},
 		};
@@ -203,7 +203,7 @@ export class ListHub<C> {
 			actual.permission_version !== expected.permission_version ||
 			expected.expires_at_ms <= this.options.now()
 		)
-			throw new RealineError("denied");
+			throw new ViewbraidError("denied");
 	}
 	private schedule(group: Group<C>): void {
 		if (!group.alive) return;
@@ -213,7 +213,7 @@ export class ListHub<C> {
 			.then(async (): Promise<void> => {
 				let rounds = 0;
 				while (group.alive && group.dirty) {
-					if (rounds++ >= this.options.max_refresh_rounds) throw new RealineError("busy");
+					if (rounds++ >= this.options.max_refresh_rounds) throw new ViewbraidError("busy");
 					group.dirty = false;
 					await this.read_group(group);
 				}
@@ -223,10 +223,10 @@ export class ListHub<C> {
 					this.close_member(
 						group,
 						member,
-						error instanceof RealineError && (error.code === "denied" || error.code === "expired"),
-						error instanceof RealineError ? error.code : "not_ready",
+						error instanceof ViewbraidError && (error.code === "denied" || error.code === "expired"),
+						error instanceof ViewbraidError ? error.code : "not_ready",
 					);
-				throw error instanceof RealineError ? error : new RealineError("not_ready");
+				throw error instanceof ViewbraidError ? error : new ViewbraidError("not_ready");
 			})
 			.finally((): void => {
 				group.task = null;
@@ -253,7 +253,7 @@ export class ListHub<C> {
 			try {
 				await this.current(group, member, group.controller.signal);
 			} catch (error) {
-				this.close_member(group, member, error instanceof RealineError && (error.code === "denied" || error.code === "expired"));
+				this.close_member(group, member, error instanceof ViewbraidError && (error.code === "denied" || error.code === "expired"));
 			}
 		}
 		const member = group.members.values().next().value;
@@ -282,7 +282,7 @@ export class ListHub<C> {
 			try {
 				await this.current(group, current, group.controller.signal);
 			} catch (error) {
-				this.close_member(group, current, error instanceof RealineError && (error.code === "denied" || error.code === "expired"));
+				this.close_member(group, current, error instanceof ViewbraidError && (error.code === "denied" || error.code === "expired"));
 			}
 		}
 		if (!group.alive) return;
@@ -294,7 +294,7 @@ export class ListHub<C> {
 			return;
 		}
 		if (advance === "same") {
-			if (to_json(page) !== to_json(before!.page)) throw new RealineError("invalid_revision");
+			if (to_json(page) !== to_json(before!.page)) throw new ViewbraidError("invalid_revision");
 			return;
 		}
 		const patch = before ? group.plan.diff(result.cursor, before.page, page, result.departures ?? []) : null;
@@ -313,7 +313,7 @@ export class ListHub<C> {
 					data: JSON.parse(to_json(patch)) as JsonValue,
 				});
 			} catch (error) {
-				this.close_member(group, member, error instanceof RealineError && (error.code === "denied" || error.code === "expired"));
+				this.close_member(group, member, error instanceof ViewbraidError && (error.code === "denied" || error.code === "expired"));
 			}
 		}
 	}

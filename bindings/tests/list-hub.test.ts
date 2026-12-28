@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { setImmediate } from "node:timers";
-import { init_realine, Subscription, wasm_url } from "../src/index.js";
+import { init_viewbraid, Subscription, wasm_url } from "../src/index.js";
 import { ListCore } from "../src/list-core.js";
 import type { ListHub } from "../src/list-hub.js";
 import { intent, list_config, SqlListFixture } from "./list-fixture.js";
@@ -29,7 +29,7 @@ const connect = async (hub: ListHub<string>, actor: string, tenant = "a"): Promi
 };
 
 test("twelve equal authorized SQL windows share one real query rather than one per subscriber", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const clients: Awaited<ReturnType<typeof connect>>[] = [];
@@ -47,7 +47,7 @@ test("twelve equal authorized SQL windows share one real query rather than one p
 });
 
 test("mutation bursts coalesce per permitted query while tenant and access groups stay separate", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const clients: Awaited<ReturnType<typeof connect>>[] = [];
@@ -72,7 +72,7 @@ test("mutation bursts coalesce per permitted query while tenant and access group
 });
 
 test("revocation during an unchanged SQL read still clears the denied window before any cached delivery", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	let hold = false;
 	let entered!: () => void;
@@ -114,7 +114,7 @@ test("revocation during an unchanged SQL read still clears the denied window bef
 });
 
 test("group and subscriber quotas reject new work explicitly and disposal releases exact owned windows", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub({ max_groups: 1, max_subscribers: 2 });
 	const clients: Awaited<ReturnType<typeof connect>>[] = [];
@@ -136,7 +136,7 @@ test("group and subscriber quotas reject new work explicitly and disposal releas
 });
 
 test("continuous invalidation hits an explicit bounded recovery state instead of an endless refresh loop", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub({ max_refresh_rounds: 2 });
 	let remaining = 0;
@@ -166,7 +166,7 @@ test("continuous invalidation hits an explicit bounded recovery state instead of
 });
 
 test("an ignoring-cancellation provider still consumes its quota until settlement and cannot revive a disposed window", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub({ max_groups: 1 });
 	let hold = false;
@@ -217,7 +217,7 @@ test("an ignoring-cancellation provider still consumes its quota until settlemen
 });
 
 test("an invalidation arriving during refresh promise settlement is not stranded", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub();
 	const client = await connect(hub, "a-0");
@@ -257,7 +257,7 @@ test("an invalidation arriving during refresh promise settlement is not stranded
 });
 
 test("authorization attempts retain their quota while an aborted provider ignores cancellation", async (): Promise<void> => {
-	init_realine(await readFile(wasm_url));
+	init_viewbraid(await readFile(wasm_url));
 	const fixture = new SqlListFixture();
 	const hub = fixture.hub({ max_groups: 1, max_subscribers: 1 });
 	let calls = 0;
