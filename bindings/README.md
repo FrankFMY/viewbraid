@@ -6,7 +6,7 @@ ships the Rust WebAssembly module, its generated loader and typed ESM bindings.
 There are no runtime npm dependencies.
 
 ```sh
-npm install @frankfmy/viewbraid@0.2.0
+npm install https://github.com/FrankFMY/viewbraid/releases/download/v0.2.0/frankfmy-viewbraid-0.2.0.tgz
 ```
 
 [Recover a missing update](https://github.com/FrankFMY/viewbraid#node-and-bun-explicit-cold-initialization) · [API guide](https://github.com/FrankFMY/viewbraid/blob/main/API.md) · [Build from source](https://github.com/FrankFMY/viewbraid#build-and-verify-from-a-clone)
